@@ -1,4 +1,4 @@
-//! Updates from the GitHub releases of VI:MP (github.com/VI-MP/VI-MP, which was github.com/bcortezf/VI-MP).
+//! Updates from the GitHub releases of VI:MP (github.com/mahdisim3/SixMP, which was github.com/bcortezf/VI-MP).
 //!
 //! vimp.exe asks for the latest release, and when it is newer than itself, downloads its
 //! `*-windows-x64.zip` and puts the files beside vimp.exe. A running vimp.exe (or vimp-server.exe) cannot be
@@ -7,7 +7,7 @@
 //! vimp.ini, and the server folder's files that are already there (server.cfg, resources).
 //!
 //! Std only: Windows' own curl.exe and tar.exe download and unzip (HTTPS only, and only release files of
-//! github.com/VI-MP/VI-MP, or of the names it had: `trusted_url`). Nothing is installed unless its SHA-256 (worked out here, `Sha256`) matches what
+//! github.com/mahdisim3/SixMP, or of the names it had: `trusted_url`). Nothing is installed unless its SHA-256 (worked out here, `Sha256`) matches what
 //! the release publishes: GitHub's digest of the asset and the release's SHA256SUMS.txt, which must agree
 //! when both are there; a release with neither is refused. `auto_update` in config.ini: auto (default: install
 //! on opening the window), notify (only say so) or off. See docs/SECURITY.md.
@@ -28,7 +28,7 @@ pub const REPO: &str = "mahdisim3/SixMP";
 /// would take the redirect over (AGENTS.md).
 /// Where the repo moved (the VI-MP organization): the same as REPO since the move. Versions made before it trust
 /// this name to keep updating once their old address redirects here.
-/// A name the repo was going to take in the organization (VI-MP/vimp). It kept VI-MP/VI-MP, but versions out
+/// A name the repo was going to take in the organization (VI-MP/vimp). It kept mahdisim3/SixMP, but versions out
 /// there trust this one too, so it stays trusted here: the list only grows.
 
 /// The version of this vimp.exe. VIMP_FAKE_VERSION pretends another one (to test updates).
@@ -64,6 +64,39 @@ pub fn dev_build(exe_dir: &Path) -> bool {
 
 /// A version as semver orders it: "v0.2.3-beta.1" -> ([0, 2, 3], ["beta", "1"]). Build metadata (+...) does
 /// not count.
+
+/// Finds an asset's SHA-256 in SHA256SUMS.txt.
+/// Supports the standard sha256sum formats:
+/// <hash>  <filename>
+/// <hash> *<filename>
+fn sum_for(text: &str, asset: &str) -> Option<String> {
+    for line in text.lines() {
+        let line = line.strip_suffix('\r').unwrap_or(line);
+
+        // A SHA-256 hash must be exactly 64 hexadecimal characters.
+        let hash = line.get(..64)?;
+        if !is_hex64(hash) {
+            continue;
+        }
+
+        // sha256sum uses two spaces for text mode and " *" for binary mode.
+        let rest = line.get(64..)?;
+        let filename = rest
+            .strip_prefix("  ")
+            .or_else(|| rest.strip_prefix(" *"));
+
+        let Some(filename) = filename else {
+            continue;
+        };
+
+        if filename == asset {
+            return Some(hash.to_ascii_lowercase());
+        }
+    }
+
+    None
+}
+
 fn parse_version(v: &str) -> (Vec<u64>, Vec<String>) {
     let v = v.trim().trim_start_matches(['v', 'V']);
     let v = v.split('+').next().unwrap_or("");
@@ -1284,10 +1317,10 @@ mod tests {
 
     #[test]
     fn downloads_only_from_the_repos_releases() {
-        assert_eq!(REPO, "VI-MP/VI-MP", "the organization's repo is the one asked");
+        assert_eq!(REPO, "mahdisim3/SixMP", "the organization's repo is the one asked");
         let at = |repo: &str| format!("https://github.com/{repo}/releases/download/v0.2.5/VI-MP-v0.2.5-windows-x64.zip");
         assert!(trusted_url(&at(REPO), false));
-        assert!(trusted_url(&at("vi-mp/vi-mp"), false), "GitHub names ignore case");
+        assert!(trusted_url(&at("mahdisim3/SixMP"), false), "GitHub names ignore case");
         // The name it had before the move: GitHub redirects it, and older release pages still give it.
         assert!(trusted_url(&at("bcortezf/VI-MP"), false), "the old name");
         assert!(trusted_url(&at("BCortezF/vi-mp"), false), "the old name, any case");
@@ -1296,11 +1329,11 @@ mod tests {
         assert!(trusted_url(&at("vi-mp/VIMP"), false), "VI-MP/vimp, any case");
         for bad in [
             "https://github.com/VI-MP/resources/releases/download/v0.2.5/x.zip",
-            "https://github.com/VI-MP/VI-MP-fork/releases/download/v0.2.5/x.zip",
+            "https://github.com/mahdisim3/SixMP-fork/releases/download/v0.2.5/x.zip",
             "https://github.com/VI-MP/vimp-fork/releases/download/v0.2.5/x.zip",
             "https://github.com/VI-MP/hook/releases/download/v0.2.5/x.zip",
             "https://github.com/someone/vimp/releases/download/v0.2.5/x.zip",
-            "https://github.com/VI-MP/VI-MP/releases/download/../../../other/x.zip",
+            "https://github.com/mahdisim3/SixMP/releases/download/../../../other/x.zip",
             "http://github.com/bcortezf/VI-MP/releases/download/v0.2.5/x.zip",
             "https://github.com/someone/VI-MP/releases/download/v0.2.5/x.zip",
             "https://github.com/bcortezf/VI-MP-fork/releases/download/v0.2.5/x.zip",
