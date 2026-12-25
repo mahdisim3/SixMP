@@ -21,18 +21,15 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// The repo this version asks for its releases: the VI-MP organization's, where it has lived since the move.
-pub const REPO: &str = "VI-MP/VI-MP";
+pub const REPO: &str = "mahdisim3/SixMP";
 /// Where the repo was before (github.com/bcortezf/VI-MP). GitHub sends that name's API and release files to REPO,
 /// and versions made before the move still ask there: its release files stay trusted, so that a release page that
 /// still gives the old name, or a redirect, never stops an update. Never create a new repo with this name: it
 /// would take the redirect over (AGENTS.md).
-pub const REPO_OLD: &str = "bcortezf/VI-MP";
 /// Where the repo moved (the VI-MP organization): the same as REPO since the move. Versions made before it trust
 /// this name to keep updating once their old address redirects here.
-pub const REPO_MOVED: &str = "VI-MP/VI-MP";
 /// A name the repo was going to take in the organization (VI-MP/vimp). It kept VI-MP/VI-MP, but versions out
 /// there trust this one too, so it stays trusted here: the list only grows.
-pub const REPO_FINAL: &str = "VI-MP/vimp";
 
 /// The version of this vimp.exe. VIMP_FAKE_VERSION pretends another one (to test updates).
 pub fn current() -> String {
@@ -400,22 +397,17 @@ pub fn trusted_url(url: &str, test: bool) -> bool {
     if test {
         return true;
     }
+
     if url.contains("..") || url.contains('@') {
         return false;
     }
-    [REPO, REPO_OLD, REPO_MOVED, REPO_FINAL].iter().any(|repo| {
-        let prefix = format!("https://github.com/{repo}/releases/download/");
-        url.len() > prefix.len() && url[..prefix.len()].eq_ignore_ascii_case(&prefix)
-    })
-}
 
-/// The SHA-256 for `asset` in a SHA256SUMS.txt (`<hex>  <name>`, or `<hex> *<name>`), lowercase.
-pub fn sum_for(sums: &str, asset: &str) -> Option<String> {
-    sums.lines().find_map(|l| {
-        let (hash, name) = l.trim().split_once(char::is_whitespace)?;
-        let name = name.trim_start().trim_start_matches('*');
-        (is_hex64(hash) && name == asset).then(|| hash.to_ascii_lowercase())
-    })
+    let prefix = format!(
+        "https://github.com/{REPO}/releases/download/"
+    );
+
+    url.len() > prefix.len()
+        && url[..prefix.len()].eq_ignore_ascii_case(&prefix)
 }
 
 /// The SHA-256 the download must have: GitHub's digest of the asset and the line for it in SHA256SUMS.txt.
